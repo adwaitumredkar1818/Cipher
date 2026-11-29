@@ -1,0 +1,98 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap');
+@import 'tailwindcss';
+
+@theme {
+  --color-ivory: #F8F7F3;
+  --color-surface: #FFFFFF;
+  --color-navy: #17283E;
+  --color-navy-hover: #1F3552;
+  --color-slate-muted: #697586;
+  --color-brass: #B38B52;
+  --color-brass-soft: #F6F1E7;
+  --color-stone-warm: #EAE6DE;
+  --color-teal-deep: #287B69;
+  --color-teal-soft: #EDF6F4;
+  --color-amber-muted: #C58A25;
+  --color-amber-soft: #FBF5EA;
+  --color-red-signal: #B94B47;
+  --color-red-soft: #FCF3F2;
+  --color-border-warm: #E8E4DC;
+
+  --font-heading: 'Manrope', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Inter', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+  --font-devanagari: 'Noto Sans Devanagari', 'Inter', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html {
+    background-color: #F8F7F3;
+    color: #17283E;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: #F8F7F3;
+    color: #17283E;
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, .font-brand {
+    font-family: var(--font-heading);
+    letter-spacing: -0.015em;
+  }
+
+  :lang(hi),
+  :lang(mr),
+  .devanagari-safe {
+    line-height: 1.72;
+    letter-spacing: 0;
+  }
+
+  :focus-visible {
+    outline: 2px solid #17283E;
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}
+
+/* Subtle architectural Indian jaali geometric lattice background accent */
+.jaali-subtle {
+  background-image: radial-gradient(#B38B52 0.65px, transparent 0.65px),
+    radial-gradient(#17283E 0.5px, #F8F7F3 0.5px);
+  background-size: 24px 24px;
+  background-position: 0 0, 12px 12px;
+}
+
+@keyframes cipherPulse {
+  0%, 100% {
+    transform: scaleY(0.32);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.waveform-bar {
+  animation: cipherPulse 1.15s ease-in-out infinite;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

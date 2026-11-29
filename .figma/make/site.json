@@ -1,0 +1,10 @@
+{
+  "description": "A multilingual citizen portal for reporting criminal incidents, sharing evidence, and tracking grievances with secure, step-by-step guidance.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
