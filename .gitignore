@@ -19,3 +19,10 @@ logs/
 # beside it.
 /.plugins/
 /.opencode-skills/
+
+.vercel
+.env*
+
+# Graphify local cache and machine-specific environment state
+graphify-out/cache/
+graphify-out/.graphify_*

@@ -15,6 +15,7 @@ import { LANGUAGES, UI_COPY } from '../data/translations';
 interface HeaderProps {
   activeNav: TopNavSection;
   onSelectNav: (nav: TopNavSection) => void;
+  onLogoClick?: () => void;
   language: LanguageCode;
   onChangeLanguage: (lang: LanguageCode) => void;
   unreadNotifications: number;
@@ -24,6 +25,7 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({
   activeNav,
   onSelectNav,
+  onLogoClick,
   language,
   onChangeLanguage,
   unreadNotifications,
@@ -59,7 +61,7 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Left: CIPHER Logo + Citizen Portal Badge */}
         <button
           type="button"
-          onClick={() => onSelectNav('home')}
+          onClick={() => (onLogoClick ? onLogoClick() : onSelectNav('home'))}
           className="flex items-center gap-3 text-left group min-h-[44px] rounded-xl pr-2 focus-visible:outline-2"
           aria-label="CIPHER Citizen Portal Home"
         >

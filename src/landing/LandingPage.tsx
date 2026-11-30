@@ -18,6 +18,7 @@ interface LandingPageProps {
   onReport: () => void;
   onSignIn: () => void;
   onOpenPortal: (section: 'help' | 'awareness') => void;
+  onOpenOfficer?: () => void;
 }
 
 function useActiveChapter(): ChapterId {
@@ -49,7 +50,7 @@ function useActiveChapter(): ChapterId {
   return active;
 }
 
-export const LandingPage: React.FC<LandingPageProps> = ({ language, onChangeLanguage, onReport, onSignIn, onOpenPortal }) => {
+export const LandingPage: React.FC<LandingPageProps> = ({ language, onChangeLanguage, onReport, onSignIn, onOpenPortal, onOpenOfficer }) => {
   const active = useActiveChapter();
 
   return (
@@ -57,7 +58,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ language, onChangeLang
       <a href="#problem" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2">
         Skip to how CIPHER works
       </a>
-      <LandingNav language={language} onChangeLanguage={onChangeLanguage} activeChapter={active} onReport={onReport} onSignIn={onSignIn} />
+      <LandingNav language={language} onChangeLanguage={onChangeLanguage} activeChapter={active} onReport={onReport} onSignIn={onSignIn} onOpenOfficer={onOpenOfficer} />
       <main>
         <HeroChapter language={language} onReport={onReport} onDiscover={() => scrollToChapter('problem')} />
         <ProblemChapter />

@@ -31,6 +31,22 @@ import {
 import { CipherLogoMark } from './components/BrandMark';
 import { PhoneCall } from 'lucide-react';
 import { LandingPage } from './landing/LandingPage';
+import { cipherDataService } from './services/cipherDataService';
+import { OfficerConsoleApp } from './components/officer/OfficerConsoleApp';
+
+const formatLocalTimestamp = (iso: string) => {
+  try {
+    return new Date(iso).toLocaleString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return iso;
+  }
+};
 
 const getFormattedNowTime = () => {
   const now = new Date();
@@ -176,8 +192,10 @@ export default function App() {
   const [notifications, setNotifications] = useState<PortalNotification[]>(
     savedState?.notifications || INITIAL_NOTIFICATIONS
   );
-  const [view, setView] = useState<'landing' | 'portal'>(() => {
+  const [officerSyncTick, setOfficerSyncTick] = useState(0);
+  const [view, setView] = useState<'landing' | 'portal' | 'officer'>(() => {
     if (typeof window === 'undefined') return 'landing';
+    if (window.location.hash.startsWith('#/officer')) return 'officer';
     return window.location.hash.startsWith('#/portal') ? 'portal' : 'landing';
   });
 
@@ -193,17 +211,23 @@ export default function App() {
     }
   }, [language, reportStep, draft, messages, submittedReports, notifications]);
 
-  // Keep the browser back button working between landing and portal.
+  // Keep the browser back button working between landing, portal, and officer console.
   useEffect(() => {
     const onPop = () => {
-      setView(window.location.hash.startsWith('#/portal') ? 'portal' : 'landing');
+      if (window.location.hash.startsWith('#/officer')) {
+        setView('officer');
+      } else if (window.location.hash.startsWith('#/portal')) {
+        setView('portal');
+      } else {
+        setView('landing');
+      }
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
-  const goToView = (next: 'landing' | 'portal') => {
-    const hash = next === 'portal' ? '#/portal' : '#';
+  const goToView = (next: 'landing' | 'portal' | 'officer') => {
+    const hash = next === 'officer' ? '#/officer' : next === 'portal' ? '#/portal' : '#';
     if (window.location.hash !== hash) {
       window.history.pushState(null, '', next === 'landing' ? window.location.pathname : hash);
     }
@@ -213,7 +237,9 @@ export default function App() {
 
   useEffect(() => {
     document.title =
-      view === 'landing'
+      view === 'officer'
+        ? 'CIPHER — Officer Operations Console (Demo Mode)'
+        : view === 'landing'
         ? 'CIPHER — Justice begins with being heard.'
         : 'CIPHER — Citizen Portal | Report an Incident';
     document.documentElement.lang = language;
@@ -565,7 +591,27 @@ export default function App() {
       ],
     };
 
-    setSubmittedReports((prev) => [reportRecord, ...prev]);
+    try {
+      cipherDataService.syncCitizenSubmission(reportRecord);
+    } catch {
+      setNotifications((prev) => [
+        {
+          id: `notif-err-${Date.now()}`,
+          title: `Submission Not Saved · ${refId}`,
+          body: 'Unable to record grievance in local session storage. Your draft remains preserved.',
+          timestamp: `${submittedDate} • ${submittedTime}`,
+          read: false,
+          kind: 'system',
+          referenceId: refId,
+        },
+        ...prev,
+      ]);
+      return;
+    }
+
+    setSubmittedReports((prev) =>
+      prev.some((r) => r.referenceId === refId) ? prev : [reportRecord, ...prev]
+    );
     setNotifications((prev) => [
       {
         id: `notif-${Date.now()}`,
@@ -598,6 +644,19 @@ export default function App() {
 
   const copy = UI_COPY[language];
 
+  if (view === 'officer') {
+    return (
+      <OfficerConsoleApp
+        onOpenCitizenPortal={() => {
+          setActiveNav('grievances');
+          goToView('portal');
+        }}
+        onOpenLanding={() => goToView('landing')}
+        onDataMutated={() => setOfficerSyncTick((t) => t + 1)}
+      />
+    );
+  }
+
   if (view === 'landing') {
     return (
       <LandingPage
@@ -616,12 +675,39 @@ export default function App() {
           setActiveNav('help');
           goToView('portal');
         }}
+        onOpenOfficer={() => goToView('officer')}
       />
     );
   }
 
   const latestSubmitted = submittedReports[0] || INITIAL_SAMPLE_CASE;
   const unreadCount = notifications.filter((n) => !n.read).length;
+
+  const enrichCitizenReport = (r: SubmittedReport): SubmittedReport => {
+    void officerSyncTick;
+    const safe = cipherDataService.getCitizenSafeView(r.referenceId);
+    if (!safe) return r;
+    const officerComms = safe.citizenCommunications
+      .filter((evt) => evt.actorType === 'HUMAN_OFFICER')
+      .map((evt) => ({
+        id: evt.eventId,
+        sender: 'department' as const,
+        author: evt.actorName,
+        message: `[${evt.nextStatus?.replace(/_/g, ' ') || evt.actionType}] ${evt.summary}`,
+        timestamp: formatLocalTimestamp(evt.timestamp),
+      }));
+    const existingIds = new Set((r.communications || []).map((c) => c.id));
+    const mergedComms = [
+      ...(r.communications || []),
+      ...officerComms.filter((c) => !existingIds.has(c.id)),
+    ];
+    return {
+      ...r,
+      status: `${safe.workflowStatus.replace(/_/g, ' ')} (Shared Record)`,
+      department: safe.assignedDesk || r.department,
+      communications: mergedComms,
+    };
+  };
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8F7F3] text-[#17283E]">
@@ -632,6 +718,7 @@ export default function App() {
           setActiveNav(nav);
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
+        onLogoClick={() => goToView('landing')}
         language={language}
         onChangeLanguage={handleLanguageChange}
         unreadNotifications={unreadCount}
@@ -659,7 +746,7 @@ export default function App() {
           <HomeView
             language={language}
             draft={draft}
-            submittedReport={latestSubmitted}
+            submittedReport={enrichCitizenReport(latestSubmitted)}
             onStartReporting={(step = 'channel-selection') => navigateToStep(step)}
             onNavigateNav={setActiveNav}
           />
@@ -750,9 +837,17 @@ export default function App() {
 
         {activeNav === 'grievances' && (
           <CaseWorkspaceView
-            reports={submittedReports}
+            reports={submittedReports.map(enrichCitizenReport)}
             onAddCommunication={(refId, message) => {
               const ts = getFormattedNowTime();
+              cipherDataService.recordWorkflowAction(refId, {
+                actionType: 'REQUEST_CLARIFICATION',
+                actorRole: 'CITIZEN',
+                actorName: 'Aarav Kulkarni (Citizen)',
+                visibility: 'CITIZEN_VISIBLE',
+                note: message,
+              });
+              setOfficerSyncTick((t) => t + 1);
               setSubmittedReports((prev) =>
                 prev.map((r) =>
                   r.referenceId === refId
@@ -781,6 +876,17 @@ export default function App() {
                   : actionType === 'record-concern'
                   ? 'Record Concern'
                   : 'Reopen Request';
+              cipherDataService.recordWorkflowAction(refId, {
+                actionType:
+                  actionType === 'reopen-request'
+                    ? 'CITIZEN_DISPUTE_REOPEN'
+                    : 'REQUEST_CLARIFICATION',
+                actorRole: 'CITIZEN',
+                actorName: `Citizen Action · ${label}`,
+                visibility: 'CITIZEN_VISIBLE',
+                note: detail,
+              });
+              setOfficerSyncTick((t) => t + 1);
               setSubmittedReports((prev) =>
                 prev.map((r) =>
                   r.referenceId === refId
@@ -808,7 +914,29 @@ export default function App() {
 
         {activeNav === 'notifications' && (
           <NotificationsView
-            notifications={notifications}
+            notifications={(() => {
+              void officerSyncTick;
+              const citizenIds = submittedReports.map((r) => r.referenceId);
+              const sharedNotifs = cipherDataService
+                .listNotifications({
+                  visibility: 'CITIZEN_VISIBLE',
+                  grievanceIds: citizenIds,
+                })
+                .map((n) => ({
+                  id: n.notificationId,
+                  title: `${n.title} · Simulated Delivery`,
+                  body: n.body,
+                  timestamp: formatLocalTimestamp(n.timestamp),
+                  read: n.read,
+                  kind: 'official' as const,
+                  referenceId: n.grievanceId,
+                }));
+              const existingIds = new Set(notifications.map((n) => n.id));
+              return [
+                ...sharedNotifs.filter((n) => !existingIds.has(n.id)),
+                ...notifications,
+              ];
+            })()}
             onMarkAllRead={() =>
               setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
             }

@@ -21,6 +21,21 @@ import {
   SubmittedReport,
 } from '../../types/cipher';
 import { CipherAssistantMark } from '../BrandMark';
+import { cipherDataService } from '../../services/cipherDataService';
+import { GrievanceWorkflowStatus } from '../../types/cipher-intelligence';
+
+const CITIZEN_STATUS_SUMMARY: Record<GrievanceWorkflowStatus, string> = {
+  DRAFT: 'Draft saved locally',
+  SUBMITTED: 'Queued for preliminary screening',
+  TRIAGED: 'Initial triage completed — awaiting assignment',
+  HUMAN_REVIEW: 'Under human officer review',
+  ASSIGNED: 'Assigned to reviewing desk',
+  IN_PROGRESS: 'Active officer review in progress',
+  RESOLUTION_PROPOSED: 'Resolution proposed — pending verification',
+  VERIFIED: 'Review completed & verified',
+  CLOSED: 'Case closed',
+  REOPENED: 'Reopened for further review',
+};
 
 interface CaseWorkspaceViewProps {
   reports: SubmittedReport[];
@@ -70,6 +85,21 @@ export const CaseWorkspaceView: React.FC<CaseWorkspaceViewProps> = ({
     reports.find((r) => r.referenceId.toUpperCase() === selectedRef.toUpperCase()) ||
     reports[0];
 
+  const safeView = cipherDataService.getCitizenSafeView(activeCase.referenceId);
+  const currentWorkflowStatus = safeView?.workflowStatus;
+  const headerStatusText = currentWorkflowStatus
+    ? `${currentWorkflowStatus.replace(/_/g, ' ')} (Shared Record)`
+    : activeCase.status;
+  const latestUpdateText = currentWorkflowStatus
+    ? CITIZEN_STATUS_SUMMARY[currentWorkflowStatus]
+    : activeCase.status || 'Status unavailable';
+  const beyondSubmitted =
+    Boolean(currentWorkflowStatus) &&
+    currentWorkflowStatus !== 'DRAFT' &&
+    currentWorkflowStatus !== 'SUBMITTED';
+  const isCompletedStatus =
+    currentWorkflowStatus === 'VERIFIED' || currentWorkflowStatus === 'CLOSED';
+
   const tabs: { id: WorkspaceTab; label: string }[] = [
     { id: 'overview', label: 'Overview' },
     { id: 'timeline', label: 'Timeline' },
@@ -105,18 +135,21 @@ export const CaseWorkspaceView: React.FC<CaseWorkspaceViewProps> = ({
     },
     {
       title: 'Preliminary Jurisdiction & Category Screening',
-      time: 'In Queue • Pending officer review',
-      detail: `Routed to ${activeCase.department}. AI-suggested category (${activeCase.draftSnapshot.category.value}) awaits human verification.`,
+      time: beyondSubmitted ? 'Completed' : 'In Queue • Pending officer review',
+      detail: `Routed to ${safeView?.assignedDesk || activeCase.department}. AI-suggested category (${activeCase.draftSnapshot.category.value}) awaits human verification.`,
       kind: 'official' as const,
-      status: 'current' as const,
+      status: (beyondSubmitted ? 'done' : 'current') as 'done' | 'current',
     },
     {
-      title: 'Department Response / Citizen Follow-up',
-      time: 'Upcoming',
+      title: 'Department Response / Officer Review',
+      time: latestUpdateText,
       detail:
-        'Official officer updates, clarification requests, or statutory next steps will appear here once recorded.',
+        'Official officer status updates and citizen-visible clarification requests appear here once recorded.',
       kind: 'official' as const,
-      status: 'upcoming' as const,
+      status: (isCompletedStatus ? 'done' : beyondSubmitted ? 'current' : 'upcoming') as
+        | 'done'
+        | 'current'
+        | 'upcoming',
     },
   ];
 
@@ -243,7 +276,7 @@ export const CaseWorkspaceView: React.FC<CaseWorkspaceViewProps> = ({
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#EDF6F4] text-[#287B69]">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#287B69]" />
-                {activeCase.status}
+                {headerStatusText}
               </span>
             </div>
             <p className="mt-1.5 text-xs sm:text-sm text-[#697586] flex items-center gap-1.5">
@@ -314,7 +347,7 @@ export const CaseWorkspaceView: React.FC<CaseWorkspaceViewProps> = ({
                 <div className="p-4 rounded-xl bg-[#F8F7F3] border border-[#E8E4DC]">
                   <span className="text-[11px] text-[#697586] uppercase tracking-wider">Latest Update</span>
                   <p className="mt-1 text-sm font-semibold text-[#17283E]">
-                    Queued for screening
+                    {latestUpdateText}
                   </p>
                 </div>
               </div>
