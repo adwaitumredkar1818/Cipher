@@ -12,6 +12,7 @@ interface LandingNavProps {
   activeChapter: ChapterId;
   onReport: () => void;
   onSignIn: () => void;
+  onOpenOfficer?: () => void;
 }
 
 export const scrollToChapter = (id: string) => {
@@ -34,6 +35,7 @@ export const LandingNav: React.FC<LandingNavProps> = ({
   activeChapter,
   onReport,
   onSignIn,
+  onOpenOfficer,
 }) => {
   const copy = LANDING_COPY[language];
   const { scrollY, scrollYProgress } = useScroll();
@@ -142,6 +144,17 @@ export const LandingNav: React.FC<LandingNavProps> = ({
               )}
             </div>
 
+            {onOpenOfficer && (
+              <button
+                type="button"
+                onClick={onOpenOfficer}
+                title="Open Officer Operations Console (Demo Mode)"
+                className="hidden md:inline-flex items-center px-2.5 min-h-[40px] rounded-xl border border-[#E8E4DC] bg-white/85 hover:bg-white hover:border-[#B38B52] text-[#17283E] text-[12.5px] font-semibold whitespace-nowrap transition-colors"
+              >
+                Officer (Demo)
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onReport}
@@ -187,6 +200,18 @@ export const LandingNav: React.FC<LandingNavProps> = ({
                 {copy.nav[g.key]}
               </button>
             ))}
+            {onOpenOfficer && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenOfficer();
+                }}
+                className="w-full text-left px-3 min-h-[48px] rounded-xl text-[15px] font-semibold text-[#17283E] border border-[#E8E4DC] bg-white mt-2"
+              >
+                Officer Console (Demo)
+              </button>
+            )}
           </div>
         )}
       </header>
